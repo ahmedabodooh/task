@@ -1,0 +1,465 @@
+{
+	"info": {
+		"name": "Subscription Lifecycle Engine API",
+		"description": "A complete Subscription Management API built with Laravel.\n\nFeatures:\n- Dynamic Plan Management with multi-currency & billing cycles\n- Subscription Lifecycle (Trialing → Active → Past Due → Canceled)\n- 3-Day Grace Period on payment failure\n- Automated cron job for trial expiry & grace period enforcement\n\n## Setup\n1. Import this collection\n2. Import the environment file or create an environment with:\n   - `base_url` = http://127.0.0.1:8000/api\n   - `token` = (will be set automatically after register/login)\n3. Run Register or Login first to get a token",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://127.0.0.1:8000/api"
+		},
+		{
+			"key": "token",
+			"value": ""
+		}
+	],
+	"item": [
+		{
+			"name": "Auth",
+			"description": "Authentication endpoints (Register & Login).\n\nAfter a successful request, the token is automatically saved to the collection variable `{{token}}`.",
+			"item": [
+				{
+					"name": "Register",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"if (pm.response.code === 200 || pm.response.code === 201) {",
+									"    var jsonData = pm.response.json();",
+									"    if (jsonData.token) {",
+									"        pm.collectionVariables.set('token', jsonData.token);",
+									"        console.log('Token saved automatically!');",
+									"    }",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"name\": \"Ahmed\",\n    \"email\": \"ahmed@test.com\",\n    \"password\": \"123456789\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/register",
+							"host": ["{{base_url}}"],
+							"path": ["register"]
+						},
+						"description": "Register a new user.\n\n- `password` must be at least 9 characters.\n- Returns a Sanctum token that is auto-saved to `{{token}}`."
+					}
+				},
+				{
+					"name": "Login",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"if (pm.response.code === 200) {",
+									"    var jsonData = pm.response.json();",
+									"    if (jsonData.token) {",
+									"        pm.collectionVariables.set('token', jsonData.token);",
+									"        console.log('Token saved automatically!');",
+									"    }",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"email\": \"ahmed@test.com\",\n    \"password\": \"123456789\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/login",
+							"host": ["{{base_url}}"],
+							"path": ["login"]
+						},
+						"description": "Login with existing credentials.\n\nReturns a Sanctum token that is auto-saved to `{{token}}`."
+					}
+				}
+			]
+		},
+		{
+			"name": "Plans",
+			"description": "Manage subscription plans.\n\nPlans support:\n- Multiple billing cycles (monthly, yearly)\n- Multi-currency (AED, USD, EGP)\n- Trial periods (in days)",
+			"item": [
+				{
+					"name": "Get All Plans",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/plans",
+							"host": ["{{base_url}}"],
+							"path": ["plans"]
+						},
+						"description": "List all plans with their prices (currencies & billing cycles)."
+					}
+				},
+				{
+					"name": "Create Plan",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"name\": \"Premium\",\n    \"description\": \"Full access to all features\",\n    \"trial_days\": 7\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/plans",
+							"host": ["{{base_url}}"],
+							"path": ["plans"]
+						},
+						"description": "Create a new subscription plan.\n\n- `trial_days`: number of free trial days (0 = no trial)\n- `description`: optional"
+					}
+				},
+				{
+					"name": "Create Plan (No Trial)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"name\": \"Basic\",\n    \"description\": \"Basic plan with limited features\",\n    \"trial_days\": 0\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/plans",
+							"host": ["{{base_url}}"],
+							"path": ["plans"]
+						},
+						"description": "Create a plan without a trial period — subscription starts as Active immediately."
+					}
+				},
+				{
+					"name": "Add Price (AED Monthly)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"currency\": \"AED\",\n    \"amount\": 99.99,\n    \"billing_cycle\": \"monthly\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/plans/1/prices",
+							"host": ["{{base_url}}"],
+							"path": ["plans", "1", "prices"]
+						},
+						"description": "Add a monthly AED price to plan ID 1.\n\nSupported currencies: AED, USD, EGP\nSupported cycles: monthly, yearly"
+					}
+				},
+				{
+					"name": "Add Price (AED Yearly)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"currency\": \"AED\",\n    \"amount\": 899.99,\n    \"billing_cycle\": \"yearly\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/plans/1/prices",
+							"host": ["{{base_url}}"],
+							"path": ["plans", "1", "prices"]
+						},
+						"description": "Add a yearly AED price to plan ID 1."
+					}
+				},
+				{
+					"name": "Add Price (USD Monthly)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"currency\": \"USD\",\n    \"amount\": 29.99,\n    \"billing_cycle\": \"monthly\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/plans/1/prices",
+							"host": ["{{base_url}}"],
+							"path": ["plans", "1", "prices"]
+						},
+						"description": "Add a monthly USD price to plan ID 1."
+					}
+				},
+				{
+					"name": "Add Price (EGP Monthly)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"currency\": \"EGP\",\n    \"amount\": 499.99,\n    \"billing_cycle\": \"monthly\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/plans/1/prices",
+							"host": ["{{base_url}}"],
+							"path": ["plans", "1", "prices"]
+						},
+						"description": "Add a monthly EGP price to plan ID 1."
+					}
+				}
+			]
+		},
+		{
+			"name": "Subscriptions",
+			"description": "Subscribe to plans, view subscriptions, and cancel.\n\nLifecycle: Trialing → Active → Past Due → Canceled",
+			"item": [
+				{
+					"name": "Subscribe (with Trial)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"plan_id\": 1,\n    \"billing_cycle\": \"monthly\",\n    \"currency\": \"AED\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/subscribe",
+							"host": ["{{base_url}}"],
+							"path": ["subscribe"]
+						},
+						"description": "Subscribe to a plan.\n\n- If the plan has `trial_days > 0`, status starts as `trialing`.\n- If `trial_days = 0`, status starts as `active`.\n- User cannot subscribe if they already have an active/trialing/past_due subscription."
+					}
+				},
+				{
+					"name": "My Subscriptions",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/my-subscription",
+							"host": ["{{base_url}}"],
+							"path": ["my-subscription"]
+						},
+						"description": "View all of the authenticated user's subscriptions with plan details and payment history."
+					}
+				},
+				{
+					"name": "Cancel Subscription",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{base_url}}/cancel/1",
+							"host": ["{{base_url}}"],
+							"path": ["cancel", "1"]
+						},
+						"description": "Cancel a subscription by ID.\n\n- Only the subscription owner can cancel.\n- Fires a `SubscriptionCanceled` event."
+					}
+				}
+			]
+		},
+		{
+			"name": "Payments",
+			"description": "Simulate payment processing.\n\nGrace Period Logic:\n- `failed` → status becomes `past_due`, 3-day grace period starts\n- `success` → status becomes `active`, grace period is cleared\n- If no success within 3 days → daily cron cancels the subscription",
+			"item": [
+				{
+					"name": "Payment (Success)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"subscription_id\": 1,\n    \"status\": \"success\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/pay",
+							"host": ["{{base_url}}"],
+							"path": ["pay"]
+						},
+						"description": "Record a successful payment.\n\n- Subscription status → `active`\n- `current_period_end` extended by billing cycle\n- `grace_period_ends_at` cleared"
+					}
+				},
+				{
+					"name": "Payment (Failed)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"subscription_id\": 1,\n    \"status\": \"failed\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/pay",
+							"host": ["{{base_url}}"],
+							"path": ["pay"]
+						},
+						"description": "Record a failed payment.\n\n- Subscription status → `past_due`\n- `grace_period_ends_at` set to 3 days from now\n- Access remains granted during grace period\n- `PaymentFailed` event dispatched"
+					}
+				}
+			]
+		}
+	]
+}
